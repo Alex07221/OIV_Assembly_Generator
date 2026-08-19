@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-OIV Assembly.xml Generator v7
+OIV Assembly.xml Generator v8
 ------------------------------------------------------------------
 - 严格遵循 OpenIV Package Format 2.2 规范
   https://github.com/OpenIV-Team/OpenIV-PackageFormat/blob/master/specification/versions/2.2.md
 - 单页现代化 UI（3 个 Tab 合并为一屏）
 - v7 新增：多语言界面（中文 / English / Français / 日本語 / Русский / Español）
   启动时自动识别系统语言，并可在右上角随时切换（切换时保留已填写的数据）
+- v8 新增：PyInstaller 打包为独立 exe 发布，支持 GitHub Releases
 - 多归档节点（每个 .rpf 一个 <archive>，子归档正确包裹）
 - 归档类型按目标游戏自动限定（Five=RPF7 / IV,EFLC=IMG3,RPF2,RPF3 / Payne=RPF4）
 - createIfNotExist 归档属性可在 UI 中编辑
@@ -28,9 +29,23 @@ import datetime
 import locale
 import json
 
+
+def _application_base_dir():
+    """推断"应用所在目录"，兼容 3 种运行场景：
+    1. 直接 .py 脚本运行  → os.path.dirname(__file__)
+    2. PyInstaller onefile 打包的 exe 运行（sys.frozen=True）  → sys.executable 所在目录
+    3. PyInstaller onedir 打包的 exe 运行                      → sys.executable 所在目录
+    """
+    if getattr(sys, "frozen", False):
+        # onefile / onedir 场景：可执行文件所在目录
+        return os.path.dirname(os.path.abspath(sys.executable))
+    # 脚本场景
+    return os.path.dirname(os.path.abspath(__file__))
+
+
 # ==================== 日志系统（最先初始化，内部日志固定使用中文，便于开发者排查）====================
 
-LOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oiv_gen_log.txt")
+LOG_PATH = os.path.join(_application_base_dir(), "oiv_gen_log.txt")
 
 
 def write_log(msg):
@@ -54,14 +69,15 @@ def log_exception(context="未捕获异常"):
 
 
 write_log("=" * 50)
-write_log("OIV Generator v7 启动")
+write_log("OIV Generator v8 启动")
 write_log(f"Python: {sys.version}")
 write_log(f"可执行文件: {sys.executable}")
 write_log(f"工作目录: {os.getcwd()}")
-write_log(f"脚本路径: {os.path.abspath(__file__)}")
+write_log(f"应用路径: {os.path.join(_application_base_dir(), 'OIV-Assembly-Generator.exe' if getattr(sys, 'frozen', False) else 'oiv_gen_v8.py')}")
+write_log(f"运行模式: {'PyInstaller frozen exe' if getattr(sys, 'frozen', False) else 'Python script (.py)'}")
 
 for name in ["tkinter.py", "tkinter.pyc", "xml.py", "xml.pyc", "uuid.py", "os.py"]:
-    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
+    p = os.path.join(_application_base_dir(), name)
     if os.path.exists(p):
         write_log(f"⚠️ 警告：发现可能遮蔽标准库的文件: {p}")
 
@@ -154,7 +170,7 @@ FILE_OPS = ["add", "replace", "delete"]
 PREFERRED_LANG_ORDER = ["zh", "en", "fr", "ja", "ru", "es"]
 
 _FALLBACK_EN = {
-    "app_title": "OIV Assembly.xml Generator v7",
+    "app_title": "OIV Assembly.xml Generator v8",
     "header_title": "OIV Assembly.xml Generator",
     "header_subtitle": "OpenIV Package Format 2.2 · For mod developers",
     "card_basic_title": "Basic Info",
@@ -247,14 +263,14 @@ _FALLBACK_EN = {
 
 def _lang_search_dirs():
     """依次尝试的语言文件查找目录（越靠后优先级越高，可覆盖前面同名语言）：
-    1. 脚本所在目录本身 —— 兼容用户把 json 误放在脚本旁边、没有建 lang 子文件夹的情况
-    2. 脚本所在目录下的 lang/ 子文件夹 —— 推荐的标准项目结构
-    3. 当前工作目录下的 lang/ 子文件夹 —— 兼容从其他路径启动脚本的情况
+    1. 应用所在目录本身 —— 兼容用户把 json 误放在 exe/脚本旁边、没有建 lang 子文件夹的情况
+    2. 应用所在目录下的 lang/ 子文件夹 —— 推荐的标准项目结构
+    3. 当前工作目录下的 lang/ 子文件夹 —— 兼容从其他路径启动脚本/exe 的情况
     """
-    script_dir = os.path.dirname(os.path.abspath(__file__))
+    base_dir = _application_base_dir()
     dirs = [
-        script_dir,
-        os.path.join(script_dir, "lang"),
+        base_dir,
+        os.path.join(base_dir, "lang"),
     ]
     cwd_lang = os.path.join(os.getcwd(), "lang")
     if cwd_lang not in dirs:
