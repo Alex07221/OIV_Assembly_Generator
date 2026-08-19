@@ -1,0 +1,33 @@
+# ==================== PyInstaller build artifacts ====================
+build/
+dist/
+*.spec
+
+# ==================== Python bytecode / caches ====================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg-info/
+*.egg
+.pytest_cache/
+.eggs/
+
+# ==================== Runtime logs (should NOT ship with source) ====================
+logs/
+*.log
+
+# ==================== Editor / OS junk ====================
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ==================== Release zips generated locally ====================
+OIV-Assembly-Generator-*.zip
